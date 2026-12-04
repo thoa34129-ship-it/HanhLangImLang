@@ -1,0 +1,57 @@
+# Licence: PSX Lock Puzzles
+
+**Licensor:** Ninefold Forge
+
+These terms apply to everyone who downloads this pack through pay-what-you-want, whatever amount they paid. Every edition has the same terms. A single download may be used by any number of people in your team or organisation; there is no per-seat limit.
+
+**You may:**
+- Use the models, textures and demo files in any number of your own games, apps, videos, renders or other projects, commercial or not, for as long as you like.
+- Modify, recolour, re-texture, cut up or combine them with other assets.
+- Include them, compiled or embedded, in games and other end products that you distribute.
+- Use them in client work, if what you deliver is the client's end product.
+
+**You may not:**
+- Redistribute the assets as standalone source files (models, textures, .blend or .glb files), modified or not. That applies whether they are on their own or part of an asset pack, template, marketplace listing, model site or texture library.
+- Claim you created the original assets.
+- Use the assets or preview images as a trademark or logo.
+
+**Attribution:** not required. A credit such as "PSX Lock Puzzles models by Ninefold Forge" is appreciated.
+
+**Third-party material:** all textures in this pack (the shared albedo, normal and ORM atlas) are original procedural work by Ninefold Forge. No third-party scans or textures are included. These terms cover Ninefold Forge's own work (the models, textures, animation, demo files, packaging and documentation).
+
+**No warranty:** the files are provided "as is". We make no promises about fitness for a particular purpose, about compatibility with engines or versions we haven't listed as tested, or that they are error-free.
+
+## Code exception: MIT licence for the following files
+The files below are licensed under the MIT licence instead of the terms above, so they can be reused and redistributed as code:
+- `psx_locks/combination_lock.gd`
+- `psx_locks/keyed_padlock.gd`
+- `psx_locks/key.gd`
+- `psx_locks/hasp.gd`
+- `lock_room_demo.gd`
+- `verify_import.gd`
+
+Everything else in this pack (models, textures, .blend/.glb files, scenes, documentation) stays under the terms above. The example scripts are provided only as usage examples.
+
+```
+MIT License
+
+Copyright (c) 2026 Ninefold Forge
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

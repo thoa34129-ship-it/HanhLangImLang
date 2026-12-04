@@ -1,0 +1,3 @@
+Source: Book by Alperen, https://poly.pizza/m/JjaLifEZON
+License shown on source page: Public Domain (CC0).
+This FBX contains one book from the source collection, resized for the game.

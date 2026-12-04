@@ -1,0 +1,366 @@
+﻿using UnityEngine.Events;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// Gắn script này vào NPC (ví dụ: Người quản lý chung cư).
+/// Người chơi lại gần nhìn vào NPC bấm E để bắt đầu cuộc trò chuyện.
+/// </summary>
+public class NPCDialogue : MonoBehaviour
+{
+    [System.Serializable]
+    public class DialogueLine
+    {
+        [Tooltip("Tên người nói (ví dụ: Người quản lý, Lâm...)")]
+        public string speaker;
+
+        [TextArea(2, 5)]
+        [Tooltip("Nội dung lời thoại")]
+        public string content;
+    }
+
+    [Header("Thông tin NPC")]
+    public string npcDisplayName = "Người quản lý";
+    public float interactDistance = 2.5f;
+    public KeyCode interactKey = KeyCode.E;
+
+    [Header("Kịch bản hội thoại chính (Lần đầu gặp)")]
+    public List<DialogueLine> dialogueLines = new List<DialogueLine>();
+
+    [Header("Kịch bản lặp lại (Khi nói chuyện lại sau đó)")]
+    [Tooltip("Lời thoại nhắc nhở ngắn khi người chơi nói chuyện lại")]
+    public List<DialogueLine> repeatDialogueLines = new List<DialogueLine>();
+
+    [Header("Hiệu ứng chữ")]
+    [Tooltip("Tốc độ chạy từng ký tự (giây mỗi chữ, để 0 nếu muốn hiện ngay lập tức)")]
+    public float typeSpeed = 0.025f;
+
+    [Header("Âm thanh (tùy chọn)")]
+    public AudioClip dialogueAdvanceSound;
+
+    [Header("Sự kiện sau khi thoại")]
+    public UnityEvent onDialogueEnd; // Tiếng click nhẹ khi qua câu tiếp theo
+
+    private Transform playerCamera;
+    private PlayerMovement playerMovement;
+    private FirstPersonCamera playerLook;
+    private AudioSource audioSource;
+    private Collider npcCollider;
+
+    // Trạng thái hội thoại
+    private bool isDialogueActive = false;
+    private int currentLineIndex = 0;
+    private bool hasCompletedFirstDialogue = false;
+    private List<DialogueLine> activeDialogueList;
+
+    // Typewriter
+    private string currentDisplayedText = "";
+    private bool isTyping = false;
+    private Coroutine typingCoroutine;
+
+    void Start()
+    {
+        npcCollider = GetComponent<Collider>();
+        if (npcCollider == null)
+        {
+            var cap = gameObject.AddComponent<CapsuleCollider>();
+            cap.height = 2f;
+            cap.center = new Vector3(0, 1f, 0);
+            npcCollider = cap;
+        }
+
+        if (dialogueAdvanceSound != null)
+        {
+            audioSource = GetComponent<AudioSource>();
+            if (audioSource == null)
+            {
+                audioSource = gameObject.AddComponent<AudioSource>();
+                audioSource.spatialBlend = 0f; // 2D sound for UI dialogue
+            }
+        }
+
+        FindPlayer();
+    }
+
+    void FindPlayer()
+    {
+        var playerObj = GameObject.Find("Player");
+        if (playerObj != null)
+        {
+            playerMovement = playerObj.GetComponent<PlayerMovement>();
+            playerLook = playerObj.GetComponentInChildren<FirstPersonCamera>();
+        }
+
+        Camera cam = Camera.main;
+        if (cam == null && ApartmentSceneTraveller.Instance != null)
+            cam = ApartmentSceneTraveller.Instance.PlayerCamera;
+        if (cam == null)
+            cam = FindObjectOfType<Camera>();
+
+        if (cam != null)
+            playerCamera = cam.transform;
+    }
+
+    Vector3 GetNpcCenter()
+    {
+        if (npcCollider != null)
+            return npcCollider.bounds.center;
+        return transform.position + Vector3.up * 1f;
+    }
+
+    bool CanInteract()
+    {
+        if (isDialogueActive) return false;
+
+        if (playerCamera == null)
+        {
+            FindPlayer();
+            if (playerCamera == null) return false;
+        }
+
+        Vector3 npcCenter = GetNpcCenter();
+
+        // 1. Khoảng cách ngang giữa người chơi và NPC
+        Vector3 camFlat = new Vector3(playerCamera.position.x, 0, playerCamera.position.z);
+        Vector3 npcFlat = new Vector3(npcCenter.x, 0, npcCenter.z);
+        float dist = Vector3.Distance(camFlat, npcFlat);
+
+        // 2. Tự động thích ứng nếu NPC scale lớn (như scale 6)
+        float scaleFactor = Mathf.Max(1f, transform.lossyScale.y / 2f);
+        float effectiveDist = interactDistance * scaleFactor;
+
+        if (dist > effectiveDist)
+            return false;
+
+        // 3. Kiểm tra Raycast nhìn thẳng vào NPC
+        if (Physics.Raycast(playerCamera.position, playerCamera.forward, out RaycastHit hit, effectiveDist + 2f, ~0, QueryTriggerInteraction.Collide))
+        {
+            if (hit.transform == transform || hit.transform.IsChildOf(transform) || transform.IsChildOf(hit.transform))
+                return true;
+        }
+
+        // 4. Dự phòng: Quay mặt về hướng NPC (chỉ cần nhìn về hướng Chú Lộc)
+        Vector3 toNpc = (npcCenter - playerCamera.position).normalized;
+        if (Vector3.Dot(playerCamera.forward, toNpc) > 0.35f)
+            return true;
+
+        return false;
+    }
+
+    void Update()
+    {
+        if (!isDialogueActive)
+        {
+            if (CanInteract() && Input.GetKeyDown(interactKey))
+            {
+                StartDialogue();
+            }
+        }
+        else
+        {
+            // Bấm E hoặc Space hoặc Chuột trái để qua câu thoại
+            if (Input.GetKeyDown(interactKey) || Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0))
+            {
+                AdvanceDialogue();
+            }
+        }
+    }
+
+    public void StartDialogue()
+    {
+        if (isDialogueActive) return;
+
+        // Chọn kịch bản lần đầu hay lặp lại
+        if (!hasCompletedFirstDialogue || repeatDialogueLines.Count == 0)
+        {
+            activeDialogueList = dialogueLines;
+        }
+        else
+        {
+            activeDialogueList = repeatDialogueLines;
+        }
+
+        if (activeDialogueList == null || activeDialogueList.Count == 0)
+            return;
+
+        isDialogueActive = true;
+        currentLineIndex = 0;
+
+        // Khóa di chuyển nhân vật để người chơi đứng yên lắng nghe
+        LockPlayer(true);
+
+        ShowCurrentLine();
+    }
+
+    void ShowCurrentLine()
+    {
+        if (currentLineIndex < 0 || currentLineIndex >= activeDialogueList.Count)
+        {
+            EndDialogue();
+            return;
+        }
+
+        string fullText = activeDialogueList[currentLineIndex].content;
+
+        if (typeSpeed > 0f)
+        {
+            if (typingCoroutine != null) StopCoroutine(typingCoroutine);
+            typingCoroutine = StartCoroutine(TypeText(fullText));
+        }
+        else
+        {
+            currentDisplayedText = fullText;
+            isTyping = false;
+        }
+    }
+
+    IEnumerator TypeText(string text)
+    {
+        isTyping = true;
+        currentDisplayedText = "";
+        foreach (char c in text)
+        {
+            currentDisplayedText += c;
+            yield return new WaitForSeconds(typeSpeed);
+        }
+        isTyping = false;
+    }
+
+    void AdvanceDialogue()
+    {
+        // Nếu đang chạy chữ dở, bấm phím sẽ hiện ngay toàn bộ câu thoại
+        if (isTyping)
+        {
+            if (typingCoroutine != null) StopCoroutine(typingCoroutine);
+            currentDisplayedText = activeDialogueList[currentLineIndex].content;
+            isTyping = false;
+            return;
+        }
+
+        if (audioSource != null && dialogueAdvanceSound != null)
+        {
+            audioSource.PlayOneShot(dialogueAdvanceSound);
+        }
+
+        currentLineIndex++;
+        if (currentLineIndex < activeDialogueList.Count)
+        {
+            ShowCurrentLine();
+        }
+        else
+        {
+            EndDialogue();
+        }
+    }
+
+    public void EndDialogue()
+    {
+        isDialogueActive = false;
+        hasCompletedFirstDialogue = true;
+        currentDisplayedText = "";
+
+        if (typingCoroutine != null)
+            StopCoroutine(typingCoroutine);
+
+        // Mở khóa lại cho người chơi tự do di chuyển
+        LockPlayer(false);
+
+        // Kích hoạt sự kiện khi kết thúc hội thoại
+        onDialogueEnd?.Invoke();
+    }
+
+    void LockPlayer(bool isLocked)
+    {
+        if (playerMovement != null)
+            playerMovement.enabled = !isLocked;
+
+        // Giữ camera có thể nhìn ngắm hoặc khóa nhẹ
+        // Giữ chuột lock để không bị mất góc nhìn
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
+    void OnGUI()
+    {
+        // 1. Khi đang đứng gần NPC (chưa bắt đầu trò chuyện)
+        if (CanInteract() && !isDialogueActive)
+        {
+            var promptBox = new GUIStyle(GUI.skin.box);
+            var promptText = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 22,
+                fontStyle = FontStyle.Bold
+            };
+            promptText.normal.textColor = Color.yellow;
+
+            string text = $"[E] Nói chuyện với {npcDisplayName}";
+            float w = 360f;
+            float h = 45f;
+            float x = (Screen.width - w) / 2f;
+            float y = Screen.height / 2f + 60f;
+
+            GUI.Box(new Rect(x, y, w, h), "", promptBox);
+            GUI.Label(new Rect(x, y, w, h), text, promptText);
+        }
+
+        // 2. Khi đang trong cuộc trò chuyện
+        if (isDialogueActive && activeDialogueList != null && currentLineIndex < activeDialogueList.Count)
+        {
+            var currentLine = activeDialogueList[currentLineIndex];
+
+            // Kích thước khung hội thoại dưới màn hình
+            float boxWidth = Mathf.Min(Screen.width * 0.85f, 950f);
+            float boxHeight = 150f;
+            float boxX = (Screen.width - boxWidth) / 2f;
+            float boxY = Screen.height - boxHeight - 40f;
+
+            // Nền đen mờ điện ảnh
+            Color prevColor = GUI.color;
+            GUI.color = new Color(0.05f, 0.05f, 0.05f, 0.88f);
+            GUI.DrawTexture(new Rect(boxX, boxY, boxWidth, boxHeight), Texture2D.whiteTexture);
+            GUI.color = prevColor;
+
+            // Khung viền mỏng
+            var borderStyle = new GUIStyle(GUI.skin.box);
+            GUI.Box(new Rect(boxX, boxY, boxWidth, boxHeight), "", borderStyle);
+
+            // Tên người nói
+            var speakerStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 22,
+                fontStyle = FontStyle.Bold
+            };
+            // Phân biệt màu tên nhân vật
+            if (currentLine.speaker.Contains("Lâm"))
+                speakerStyle.normal.textColor = new Color(0.4f, 0.85f, 1f); // Xanh dương cho Lâm
+            else
+                speakerStyle.normal.textColor = new Color(1f, 0.85f, 0.3f); // Vàng ấm cho Quản lý
+
+            GUI.Label(new Rect(boxX + 25f, boxY + 15f, boxWidth - 50f, 32f), currentLine.speaker, speakerStyle);
+
+            // Nội dung câu thoại
+            var contentStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 20,
+                wordWrap = true
+            };
+            contentStyle.normal.textColor = Color.white;
+
+            GUI.Label(new Rect(boxX + 25f, boxY + 52f, boxWidth - 50f, 65f), currentDisplayedText, contentStyle);
+
+            // Gợi ý bấm phím tiếp tục ở góc dưới bên phải hộp thoại
+            var hintStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 14,
+                fontStyle = FontStyle.Italic,
+                alignment = TextAnchor.MiddleRight
+            };
+            hintStyle.normal.textColor = new Color(0.75f, 0.75f, 0.75f, 0.85f);
+
+            string hintText = isTyping ? "[E] Hiện nhanh..." : "[E / Space] Tiếp tục ▶";
+            GUI.Label(new Rect(boxX + boxWidth - 220f, boxY + boxHeight - 30f, 200f, 22f), hintText, hintStyle);
+        }
+    }
+}

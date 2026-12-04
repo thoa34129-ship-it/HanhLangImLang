@@ -1,0 +1,109 @@
+using UnityEngine;
+
+[DefaultExecutionOrder(100)]
+public class FirstPersonCamera : MonoBehaviour
+{
+    [Header("References")]
+    public Transform playerBody;
+
+    [Header("Eye Position")]
+    [SerializeField] private float fallbackEyeHeight = 1.7f;
+    [SerializeField] private float heightAboveHead = 0.02f;
+    [SerializeField] private float forwardFromHead = 0.1f;
+
+    [Header("Mouse Look")]
+    public float sensitivity = 150f;
+    public float minPitch = -80f;
+    public float maxPitch = 80f;
+
+    private float pitch;
+    private Camera playerCamera;
+    private Transform cameraTransform;
+    private Transform headBone;
+
+    void Awake()
+    {
+        if (playerBody == null)
+            playerBody = transform.parent;
+
+        playerCamera = GetComponentInChildren<Camera>();
+        if (playerCamera != null)
+            cameraTransform = playerCamera.transform;
+
+        if (playerBody != null)
+        {
+            Animator animator = playerBody.GetComponentInChildren<Animator>();
+            if (animator != null && animator.isHuman)
+                headBone = animator.GetBoneTransform(HumanBodyBones.Head);
+        }
+    }
+
+    void Start()
+    {
+        pitch = 0f;
+        transform.localRotation = Quaternion.identity;
+        UpdateEyePosition();
+
+        if (cameraTransform != null)
+        {
+            cameraTransform.localPosition = Vector3.zero;
+            cameraTransform.localRotation = Quaternion.identity;
+        }
+
+        if (playerCamera != null)
+            playerCamera.nearClipPlane = Mathf.Max(playerCamera.nearClipPlane, 0.25f);
+
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
+    void Update()
+    {
+        HandleCursor();
+
+        if (Cursor.lockState != CursorLockMode.Locked)
+            return;
+
+        float mouseX =
+            Input.GetAxis("Mouse X") * sensitivity * Time.deltaTime;
+
+        float mouseY =
+            Input.GetAxis("Mouse Y") * sensitivity * Time.deltaTime;
+
+        pitch -= mouseY;
+        pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
+        transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+
+        if (playerBody != null)
+            playerBody.Rotate(Vector3.up * mouseX);
+    }
+
+    void LateUpdate()
+    {
+        UpdateEyePosition();
+    }
+
+    void UpdateEyePosition()
+    {
+        Vector3 eye = headBone != null && playerBody != null
+            ? playerBody.InverseTransformPoint(headBone.position)
+            : new Vector3(0f, fallbackEyeHeight, 0f);
+
+        transform.localPosition = eye + new Vector3(0f, heightAboveHead, forwardFromHead);
+    }
+
+    void HandleCursor()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        if (Input.GetMouseButtonDown(0))
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+    }
+}

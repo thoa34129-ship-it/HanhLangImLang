@@ -1,0 +1,39 @@
+using UnityEngine;
+
+public class DayNightCycle : MonoBehaviour
+{
+    public Material morningSky, noonSky, eveningSky, nightSky;
+
+    [Range(0f, 24f)] public float hour = 8f;
+    [Min(0.1f)] public float minutesPerDay = 10f;
+    public bool runClock = true;
+    public bool useComputerClock = false;
+
+    void Start()
+    {
+        if (morningSky == null || noonSky == null ||
+            eveningSky == null || nightSky == null)
+        {
+            Debug.LogError("Assign all four skybox materials.", this);
+            enabled = false;
+        }
+    }
+
+    void Update()
+    {
+        if (useComputerClock)
+            hour = (float)System.DateTime.Now.TimeOfDay.TotalHours;
+        else if (runClock)
+            hour += Time.deltaTime * 24f /
+                (Mathf.Max(0.1f, minutesPerDay) * 60f);
+
+        hour = Mathf.Repeat(hour, 24f);
+
+        Material sky = hour < 6f || hour >= 19f ? nightSky :
+            hour < 11f ? morningSky :
+            hour < 16f ? noonSky : eveningSky;
+
+        if (RenderSettings.skybox != sky)
+            RenderSettings.skybox = sky;
+    }
+}

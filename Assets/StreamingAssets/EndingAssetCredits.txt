@@ -1,0 +1,36 @@
+Hành Lang Im Lặng — Chương 5, cinematic
+
+File Folder — Ryan Dewalt, Poly Pizza. CC BY 3.0.
+https://poly.pizza/m/fDhOEadpKWA
+https://creativecommons.org/licenses/by/3.0/
+Changes: scale and placement.
+
+Smartphone — smallbigsquare, Poly Pizza. CC0 1.0.
+https://poly.pizza/m/4DRZmTs3jq
+
+Desk Phone — Grab3D. CC0 1.0.
+https://grab3d.com/models/electronics/desk-phone/
+Changes: simplified mesh, resized and toned color textures, separated handset in scene.
+
+Luggage, Airport Terminal — 1DesignTool / StoicSoft. 1DesignTool 3D library license.
+https://1designtool.com/3d/models/airport-terminal-luggage
+https://1designtool.com/3d/license
+Changes: muted original materials and adjusted scale.
+
+Wooden Crate 02 — Poly Haven. CC0 1.0.
+https://polyhaven.com/a/wooden_crate_02
+Changes: simplified mesh and resized color texture.
+
+Stranger and Walk_Loop — PSX Characters Sampler by CSAF.
+https://csaf.itch.io/psx-characters-sampler
+Free use in games with modifications under the author's asset terms. Only the walking clip is exposed in the imported model.
+
+Male Character PS1-Style — vinrax, Sketchfab. Free Standard listing.
+https://sketchfab.com/3d-models/male-character-ps1-style-78640adbd76b48129e9316259695c742
+https://sketchfab.com/licenses
+Changes: integration of the project walk clip, adjustments to stride and suitcase grip.
+
+Soviet Panel Brutal building (Baked) — Blenderust (narighillya), CC BY 4.0.
+https://sketchfab.com/3d-models/soviet-panel-brutal-building-baked-deb2133873534b8ebec4c97e5c7f6c3b
+https://creativecommons.org/licenses/by/4.0/
+Changes: selected the autumn building and courtyard from the original package, resized textures and removed normal/metallic maps for the PSX look.

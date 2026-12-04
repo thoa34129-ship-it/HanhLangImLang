@@ -1,0 +1,113 @@
+using UnityEngine;
+using UnityEngine.Serialization;
+
+[DisallowMultipleComponent]
+public class DayNightCycle : MonoBehaviour
+{
+    [Header("Day and night only")]
+    [FormerlySerializedAs("noonSky")]
+    public Material daySky;
+    public Material nightSky;
+    [Tooltip("Material using the Skybox/DayNightSkyBlend shader.")]
+    public Material blendedSky;
+
+    // Preserve the old scene references for recovery, but never use these skies.
+    [HideInInspector] public Material morningSky, eveningSky;
+
+    [Header("Clock")]
+    [Range(0f, 24f)] public float hour = 8f;
+    [Min(0.1f)] public float minutesPerDay = 10f;
+    public bool runClock = true;
+    public bool useComputerClock = false;
+
+    [Header("Smooth transition")]
+    [Tooltip("Game hours per transition. 2 means dawn 05:00-07:00 and dusk 17:00-19:00. No separate sunset image is used.")]
+    [Range(0.1f, 6f)] public float transitionHours = 2f;
+    [Tooltip("Brightness of the night sky only. Does not darken the city lights.")]
+    [Range(0f, 2f)] public float nightExposure = 0.15f;
+
+    Material runtimeSky;
+    Material previousSky;
+
+    public float NightBlend => EvaluateNightBlend(hour, transitionHours);
+
+    void OnEnable()
+    {
+        if (!Application.isPlaying)
+            return;
+
+        if (daySky == null || nightSky == null || blendedSky == null ||
+            !daySky.HasProperty("_Tex") || !nightSky.HasProperty("_Tex") ||
+            daySky.GetTexture("_Tex") == null || nightSky.GetTexture("_Tex") == null ||
+            !blendedSky.HasProperty("_DayTex") || !blendedSky.HasProperty("_NightTex") ||
+            !blendedSky.HasProperty("_Blend"))
+        {
+            Debug.LogError("Assign Day Sky, Night Sky and a DayNightSkyBlend material.", this);
+            enabled = false;
+            return;
+        }
+
+        previousSky = RenderSettings.skybox;
+        runtimeSky = new Material(blendedSky)
+        {
+            name = "DayNightSky (Runtime)",
+            hideFlags = HideFlags.DontSave
+        };
+        runtimeSky.SetTexture("_DayTex", daySky.GetTexture("_Tex"));
+        runtimeSky.SetTexture("_NightTex", nightSky.GetTexture("_Tex"));
+        runtimeSky.SetColor("_DayTint", daySky.HasProperty("_Tint") ? daySky.GetColor("_Tint") : Color.gray);
+        runtimeSky.SetColor("_NightTint", nightSky.HasProperty("_Tint") ? nightSky.GetColor("_Tint") : Color.gray);
+        runtimeSky.SetFloat("_DayExposure", daySky.HasProperty("_Exposure") ? daySky.GetFloat("_Exposure") : 1f);
+        runtimeSky.SetFloat("_Rotation", daySky.HasProperty("_Rotation") ? daySky.GetFloat("_Rotation") : 0f);
+        ApplySky();
+    }
+
+    void Update()
+    {
+        if (!Application.isPlaying || runtimeSky == null)
+            return;
+
+        if (useComputerClock)
+            hour = (float)System.DateTime.Now.TimeOfDay.TotalHours;
+        else if (runClock)
+            hour += Time.deltaTime * 24f / (Mathf.Max(0.1f, minutesPerDay) * 60f);
+
+        hour = Mathf.Repeat(hour, 24f);
+        ApplySky();
+    }
+
+    void ApplySky()
+    {
+        runtimeSky.SetFloat("_Blend", NightBlend);
+        runtimeSky.SetFloat("_NightExposure", Mathf.Max(0f, nightExposure));
+        RenderSettings.skybox = runtimeSky;
+        // Intentionally leave the sun, ambient light and reflection settings alone.
+    }
+
+    public static float EvaluateNightBlend(float currentHour, float durationHours)
+    {
+        float h = Mathf.Repeat(currentHour, 24f);
+        float half = Mathf.Clamp(durationHours, 0.1f, 6f) * 0.5f;
+
+        if (h < 6f - half || h >= 18f + half)
+            return 1f;
+        if (h < 6f + half)
+            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(6f - half, 6f + half, h));
+        if (h < 18f - half)
+            return 0f;
+        return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(18f - half, 18f + half, h));
+    }
+
+    void OnDisable()
+    {
+        if (runtimeSky == null)
+            return;
+        if (RenderSettings.skybox == runtimeSky)
+            RenderSettings.skybox = previousSky;
+        if (Application.isPlaying)
+            Destroy(runtimeSky);
+        else
+            DestroyImmediate(runtimeSky);
+        runtimeSky = null;
+    }
+}
